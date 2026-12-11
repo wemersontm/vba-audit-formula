@@ -8,6 +8,8 @@ Public gAuditFontBackups As Collection
 Public gAuditFormulaBackups As Collection
 Public gAuditLastReportSheet As String
 Public gAuditFastMode As Boolean
+Public gAuditHardcodeExceptions As Collection
+Public gAuditHardcodeExceptionsLoaded As Boolean
 
 Private mOldScreenUpdating As Boolean
 Private mOldEnableEvents As Boolean
@@ -21,6 +23,27 @@ Public Sub AuditInitialize()
     If gAuditFormulaBackups Is Nothing Then Set gAuditFormulaBackups = New Collection
     gAuditIgnoreHeaders = (GetSetting("WMFormulaAudit", "Options", "IgnoreHeaders", "False") = "True")
     gAuditLastReportSheet = GetSetting("WMFormulaAudit", "State", "LastReport", vbNullString)
+    AuditLoadHardcodeExceptions
+End Sub
+
+Public Sub AuditLoadHardcodeExceptions()
+    Dim configured As String
+    Dim parts As Variant
+    Dim item As Variant
+
+    Set gAuditHardcodeExceptions = New Collection
+    configured = GetSetting("WMFormulaAudit", "Options", "HardcodeExceptions", "0;1;-1;12;100;1000")
+    If Len(Trim$(configured)) > 0 Then
+        parts = Split(configured, ";")
+        For Each item In parts
+            If Len(Trim$(CStr(item))) > 0 Then
+                If IsNumeric(Trim$(CStr(item))) Then
+                    gAuditHardcodeExceptions.Add CDbl(Trim$(CStr(item)))
+                End If
+            End If
+        Next item
+    End If
+    gAuditHardcodeExceptionsLoaded = True
 End Sub
 
 Public Sub AuditValidateBuild()

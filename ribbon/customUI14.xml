@@ -10,18 +10,18 @@
         <group id="grpNavigate" label="Navegar">
           <button id="btnPrecedents" label="Precedentes" imageMso="TracePrecedents" onAction="AuditShowPrecedents"/>
           <button id="btnDependents" label="Dependentes" imageMso="TraceDependents" onAction="AuditShowDependents"/>
-          <button id="btnBack" label="Voltar" imageMso="Back" onAction="AuditNavigateBack"/>
+          <button id="btnBack" label="Voltar" imageMso="ViewGoBack" onAction="AuditNavigateBack"/>
         </group>
         <group id="grpVerify" label="Verificar">
-          <button id="btnScan" label="Executar auditoria" size="large" imageMso="ReviewShowMarkup" onAction="AuditRunScan"/>
+          <button id="btnScan" label="Executar auditoria" size="large" imageMso="ErrorChecking" onAction="AuditRunScan"/>
           <button id="btnUndoRepairs" label="Desfazer reparos" imageMso="Undo" onAction="AuditUndoLastRepairs"/>
         </group>
         <group id="grpReport" label="Relatório">
-          <button id="btnOpenReport" label="Abrir último relatório" imageMso="ReportShow" onAction="AuditOpenReport"/>
+          <button id="btnOpenReport" label="Abrir último relatório" imageMso="FilePrintPreview" onAction="AuditOpenReport"/>
         </group>
         <group id="grpOptions" label="Opções">
           <checkBox id="chkIgnoreHeaders" label="Ignorar cabeçalhos" getPressed="AuditGetIgnoreHeaders" onAction="AuditSetIgnoreHeaders"/>
-          <button id="btnHardcodeExceptions" label="Exceções de constantes" imageMso="DatabaseOptions" onAction="AuditConfigureHardcodes"/>
+          <button id="btnHardcodeExceptions" label="Exceções de constantes" imageMso="ApplicationOptionsDialog" onAction="AuditConfigureHardcodes"/>
         </group>
         <group id="grpAbout" label="Sobre">
           <button id="btnAbout" label="Sobre" imageMso="Info" onAction="AuditAbout"/>

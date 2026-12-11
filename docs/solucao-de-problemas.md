@@ -10,7 +10,10 @@ O suplemento exige acesso confiável ao modelo de objeto VBA. Verifique a opçã
 
 ## A guia Auditoria não aparece
 
-Confirme se o arquivo `.xlam` foi instalado e marcado em **Arquivo > Opções > Suplementos > Gerenciar Suplementos do Excel**. Se a Ribbon não carregar, recompile a partir da fonte e verifique a mensagem de erro do build.
+1. Instale o suplemento com `.\build\Install-Addin.ps1` (não dependa apenas de duplo clique no arquivo `.xlam`) e marque **WM Formula Audit** em **Arquivo > Opções > Suplementos > Gerenciar: Suplementos do Excel > Ir**.
+2. Se o `.xlam` foi baixado da internet ou sincronizado via nuvem, clique com o botão direito no arquivo, abra **Propriedades** e marque **Desbloquear** (ou execute `Unblock-File` no PowerShell) para remover o bloqueio *Mark of the Web*.
+3. Verifique se o Excel desabilitou o suplemento em **Arquivo > Opções > Suplementos > Gerenciar: Itens Desabilitados > Ir**.
+4. Para diagnosticar falhas na Ribbon, habilite **Arquivo > Opções > Avançado > Geral > Mostrar erros de interface do usuário do suplemento**, feche e reabra o Excel. Se ainda não carregar, recompile com `.\build\Build-Addin.ps1` e valide com `.\tests\Validate-Project.ps1`.
 
 ## Uma fórmula aparece como não analisada
 

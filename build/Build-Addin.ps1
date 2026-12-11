@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$OutputPath
 )
@@ -178,12 +178,18 @@ try {
         $reader.Dispose()
     }
     $contentTypesNs = 'http://schemas.openxmlformats.org/package/2006/content-types'
-    $override = $contentTypes.SelectSingleNode("/*[local-name()='Types']/*[local-name()='Override' and @PartName='/customUI/customUI14.xml']")
-    if ($null -eq $override) {
-        $override = $contentTypes.CreateElement('Override', $contentTypesNs)
-        $override.SetAttribute('PartName', '/customUI/customUI14.xml')
-        $override.SetAttribute('ContentType', 'application/vnd.ms-office.customUI+xml')
-        [void]$contentTypes.DocumentElement.AppendChild($override)
+    $xmlDefault = $contentTypes.SelectSingleNode("/*[local-name()='Types']/*[local-name()='Default' and @Extension='xml']")
+    if ($null -eq $xmlDefault) {
+        $xmlDefault = $contentTypes.CreateElement('Default', $contentTypesNs)
+        $xmlDefault.SetAttribute('Extension', 'xml')
+        $xmlDefault.SetAttribute('ContentType', 'application/xml')
+        [void]$contentTypes.DocumentElement.AppendChild($xmlDefault)
+    }
+    elseif ($xmlDefault.GetAttribute('ContentType') -ne 'application/xml') {
+        $xmlDefault.SetAttribute('ContentType', 'application/xml')
+    }
+    foreach ($staleOverride in @($contentTypes.SelectNodes("/*[local-name()='Types']/*[local-name()='Override' and @PartName='/customUI/customUI14.xml']"))) {
+        [void]$contentTypes.DocumentElement.RemoveChild($staleOverride)
     }
     Add-ZipTextEntry -Archive $zip -EntryName '[Content_Types].xml' -Text $contentTypes.OuterXml
 
@@ -211,8 +217,11 @@ try {
         $customUiRel = $rootRels.CreateElement('Relationship', $relsNs)
         $customUiRel.SetAttribute('Id', "rId$nextId")
         $customUiRel.SetAttribute('Type', 'http://schemas.microsoft.com/office/2007/relationships/ui/extensibility')
-        $customUiRel.SetAttribute('Target', 'customUI/customUI14.xml')
+        $customUiRel.SetAttribute('Target', '/customUI/customUI14.xml')
         [void]$rootRels.DocumentElement.AppendChild($customUiRel)
+    }
+    else {
+        $customUiRel.SetAttribute('Target', '/customUI/customUI14.xml')
     }
     Add-ZipTextEntry -Archive $zip -EntryName '_rels/.rels' -Text $rootRels.OuterXml
 
@@ -230,6 +239,32 @@ try {
         if ($null -eq $zip.GetEntry($requiredPart)) {
             throw "Pacote Excel incompleto: '$requiredPart' ausente."
         }
+    }
+    $verifyContentTypesReader = New-Object System.IO.StreamReader($zip.GetEntry('[Content_Types].xml').Open())
+    try {
+        [xml]$verifyContentTypes = $verifyContentTypesReader.ReadToEnd()
+    }
+    finally {
+        $verifyContentTypesReader.Dispose()
+    }
+    $verifyXmlDefault = $verifyContentTypes.SelectSingleNode("/*[local-name()='Types']/*[local-name()='Default' and @Extension='xml']")
+    if ($null -eq $verifyXmlDefault -or $verifyXmlDefault.GetAttribute('ContentType') -ne 'application/xml') {
+        throw "Pacote Excel inválido: [Content_Types].xml não declara Default xml como application/xml."
+    }
+    $verifyCustomUiOverride = $verifyContentTypes.SelectSingleNode("/*[local-name()='Types']/*[local-name()='Override' and @PartName='/customUI/customUI14.xml']")
+    if ($null -ne $verifyCustomUiOverride -and $verifyCustomUiOverride.GetAttribute('ContentType') -ne 'application/xml') {
+        throw "Pacote Excel inválido: ContentType incompatível para /customUI/customUI14.xml ('$($verifyCustomUiOverride.GetAttribute('ContentType'))')."
+    }
+    $verifyRelsReader = New-Object System.IO.StreamReader($zip.GetEntry('_rels/.rels').Open())
+    try {
+        [xml]$verifyRels = $verifyRelsReader.ReadToEnd()
+    }
+    finally {
+        $verifyRelsReader.Dispose()
+    }
+    $verifyCustomUiRel = $verifyRels.SelectSingleNode("/*[local-name()='Relationships']/*[local-name()='Relationship' and @Type='http://schemas.microsoft.com/office/2007/relationships/ui/extensibility']")
+    if ($null -eq $verifyCustomUiRel -or ($verifyCustomUiRel.GetAttribute('Target') -notin @('/customUI/customUI14.xml', 'customUI/customUI14.xml'))) {
+        throw "Pacote Excel inválido: relação ui/extensibility ausente ou incorreta em _rels/.rels."
     }
     $embeddedRibbonEntry = $zip.GetEntry('customUI/customUI14.xml')
     $reader = New-Object System.IO.StreamReader($embeddedRibbonEntry.Open())

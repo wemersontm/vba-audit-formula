@@ -227,19 +227,14 @@ End Function
 
 Private Function AuditIsIgnoredHardcode(ByVal value As Double) As Boolean
     Dim item As Variant
-    Dim configured As String
-    Dim parts As Variant
 
-    configured = GetSetting("WMFormulaAudit", "Options", "HardcodeExceptions", "0;1;-1;12;100;1000")
-    parts = Split(configured, ";")
-    For Each item In parts
-        If Len(Trim$(CStr(item))) > 0 Then
-            If IsNumeric(Trim$(CStr(item))) Then
-                If Abs(value - CDbl(Trim$(CStr(item)))) < 0.0000001 Then
-                    AuditIsIgnoredHardcode = True
-                    Exit Function
-                End If
-            End If
+    If Not gAuditHardcodeExceptionsLoaded Or gAuditHardcodeExceptions Is Nothing Then
+        AuditLoadHardcodeExceptions
+    End If
+    For Each item In gAuditHardcodeExceptions
+        If Abs(value - CDbl(item)) < 0.0000001 Then
+            AuditIsIgnoredHardcode = True
+            Exit Function
         End If
     Next item
 End Function

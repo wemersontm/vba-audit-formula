@@ -11,6 +11,10 @@ Public Sub AuditRunScan(control As Office.IRibbonControl)
 
     On Error GoTo Failed
     AuditInitialize
+    If ActiveWorkbook Is Nothing Then
+        MsgBox "Abra uma pasta de trabalho antes de executar a auditoria.", vbInformation, "WM Formula Audit"
+        Exit Sub
+    End If
     Set workbook = ActiveWorkbook
     priorStatusBar = Application.StatusBar
     AuditBeginFastMode
@@ -204,7 +208,7 @@ Private Function AuditCreateOutlierIssue(ByVal formulaCell As Range) As clsAudit
     Set item = AuditMakeIssue(formulaCell, "Fórmula fora do padrão", "Média")
     item.Reason = "A fórmula difere das fórmulas vizinhas nas duas direções de uma sequência contígua."
     If hasCandidate And Not conflict Then
-        candidateFormula = CStr(Application.ConvertFormula(selectedCandidate, xlR1C1, xlA1, xlAbsolute, formulaCell))
+        candidateFormula = CStr(Application.ConvertFormula(selectedCandidate, xlR1C1, xlA1, xlRelative, formulaCell))
         item.SuggestedFormula = candidateFormula
         item.RepairFormulaR1C1 = selectedCandidate
         item.Repairable = True
@@ -296,11 +300,11 @@ Private Function AuditCreateReport(ByVal workbook As Workbook, ByVal issues As C
                 TextToDisplay:=item.CellAddress
         End If
         report.Cells(rowIndex, 3).Value = item.IssueType
-        report.Cells(rowIndex, 4).Value = item.FormulaText
+        AuditWriteFormulaLiteral report.Cells(rowIndex, 4), item.FormulaText
         report.Cells(rowIndex, 5).Value = item.CellValue
         report.Cells(rowIndex, 6).Value = item.Severity
-        report.Cells(rowIndex, 7).Value = item.FormulaText
-        report.Cells(rowIndex, 8).Value = item.SuggestedFormula
+        AuditWriteFormulaLiteral report.Cells(rowIndex, 7), item.FormulaText
+        AuditWriteFormulaLiteral report.Cells(rowIndex, 8), item.SuggestedFormula
         report.Cells(rowIndex, 10).Value = item.RepairStatus
         report.Cells(rowIndex, 12).Value = item.Reason
         rowIndex = rowIndex + 1
@@ -438,11 +442,19 @@ End Sub
 
 Private Sub AuditWriteRepairResult(ByVal report As Worksheet, ByVal item As clsAuditIssue, _
                                    ByVal finalFormula As String, ByVal statusText As String)
-    report.Cells(item.ReportRow, 9).Value = finalFormula
+    AuditWriteFormulaLiteral report.Cells(item.ReportRow, 9), finalFormula
     report.Cells(item.ReportRow, 10).Value = statusText
     If item.OperationDate <> 0 Then
         report.Cells(item.ReportRow, 11).Value = item.OperationDate
         report.Cells(item.ReportRow, 11).NumberFormat = "yyyy-mm-dd hh:mm:ss"
+    End If
+End Sub
+
+Private Sub AuditWriteFormulaLiteral(ByVal targetCell As Range, ByVal formulaText As String)
+    If Left$(formulaText, 1) = "=" Or Left$(formulaText, 1) = "'" Then
+        targetCell.Value = "'" & formulaText
+    Else
+        targetCell.Value = formulaText
     End If
 End Sub
 
@@ -484,7 +496,7 @@ Public Sub AuditUndoLastRepairs(control As Office.IRibbonControl)
                     undone = undone + 1
                     Set report = AuditGetWorksheet(workbook, backup.ReportSheetName)
                     If Not report Is Nothing Then
-                        report.Cells(backup.ReportRow, 9).Value = CStr(target.Formula)
+                        AuditWriteFormulaLiteral report.Cells(backup.ReportRow, 9), CStr(target.Formula)
                         report.Cells(backup.ReportRow, 10).Value = "Desfeito"
                     End If
                 Else

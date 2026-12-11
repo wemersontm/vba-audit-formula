@@ -12,6 +12,10 @@ Public Sub AuditColorSelection(control As Office.IRibbonControl)
     Dim failureDescription As String
 
     On Error GoTo Failed
+    If ActiveWorkbook Is Nothing Or ActiveSheet Is Nothing Then
+        MsgBox "Abra uma pasta de trabalho e selecione uma faixa de células para classificar.", vbInformation, "WM Formula Audit"
+        Exit Sub
+    End If
     If TypeName(Selection) <> "Range" Then
         MsgBox "Selecione uma faixa de células para classificar.", vbInformation, "WM Formula Audit"
         Exit Sub

@@ -24,7 +24,6 @@ Public Sub AuditNavigateBack(control As Office.IRibbonControl)
     End If
 
     Set location = gAuditNavigationHistory(gAuditNavigationHistory.Count)
-    gAuditNavigationHistory.Remove gAuditNavigationHistory.Count
     Set workbook = AuditFindOpenWorkbook(location.WorkbookName)
     If workbook Is Nothing Then
         Err.Raise vbObjectError + 410, "AuditNavigateBack", "A pasta de trabalho de origem não está aberta."
@@ -58,6 +57,7 @@ End Sub
 Public Sub AuditRememberCurrentLocation()
     Dim location As clsAuditLocation
 
+    If ActiveWorkbook Is Nothing Or ActiveSheet Is Nothing Then Exit Sub
     If TypeName(Selection) <> "Range" Then Exit Sub
     AuditInitialize
     Set location = New clsAuditLocation
@@ -90,6 +90,10 @@ Private Sub AuditShowRelations(ByVal showPrecedents As Boolean)
 
     On Error GoTo Failed
     AuditInitialize
+    If ActiveWorkbook Is Nothing Or ActiveSheet Is Nothing Then
+        MsgBox "Abra uma pasta de trabalho e selecione uma única célula para navegar.", vbInformation, "WM Formula Audit"
+        Exit Sub
+    End If
     If TypeName(Selection) <> "Range" Then
         MsgBox "Selecione uma única célula para navegar.", vbInformation, "WM Formula Audit"
         Exit Sub

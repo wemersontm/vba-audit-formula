@@ -2,9 +2,11 @@ Attribute VB_Name = "modAuditRibbon"
 Option Explicit
 
 Public Sub AuditRibbonOnLoad(ribbon As Office.IRibbonUI)
+    On Error Resume Next
     Set gAuditRibbon = ribbon
     AuditInitialize
     AuditRegisterHotkeys
+    On Error GoTo 0
 End Sub
 
 Public Sub AuditGetIgnoreHeaders(control As Office.IRibbonControl, ByRef returnedValue As Variant)
@@ -42,17 +44,24 @@ Public Sub AuditConfigureHardcodes(control As Office.IRibbonControl)
         enteredValue = Join(parts, ";")
     End If
     SaveSetting "WMFormulaAudit", "Options", "HardcodeExceptions", enteredValue
+    AuditLoadHardcodeExceptions
     MsgBox "Exceções salvas. A próxima auditoria usará a nova lista.", vbInformation, "Exceções de constantes"
 End Sub
 
 Public Sub AuditOpenReport(control As Office.IRibbonControl)
     Dim workbookName As String
+    Dim defaultWorkbookName As String
     Dim workbook As Workbook
     Dim report As Worksheet
 
     On Error GoTo Failed
     AuditInitialize
-    workbookName = GetSetting("WMFormulaAudit", "State", "LastWorkbook", ActiveWorkbook.FullName)
+    If Not ActiveWorkbook Is Nothing Then defaultWorkbookName = ActiveWorkbook.FullName
+    workbookName = GetSetting("WMFormulaAudit", "State", "LastWorkbook", defaultWorkbookName)
+    If Len(workbookName) = 0 Then
+        MsgBox "Nenhuma pasta de trabalho com relatório anterior foi encontrada.", vbInformation, "WM Formula Audit"
+        Exit Sub
+    End If
     Set workbook = AuditFindOpenWorkbook(workbookName)
     If workbook Is Nothing Then
         MsgBox "A pasta de trabalho do último relatório não está aberta.", vbInformation, "WM Formula Audit"
@@ -86,9 +95,11 @@ Public Sub AuditRegisterHotkeys()
 End Sub
 
 Public Sub AuditReleaseHotkeys()
+    On Error Resume Next
     Application.OnKey "^+{[}"
     Application.OnKey "^+{]}"
     Application.OnKey "^+{BACKSPACE}"
+    On Error GoTo 0
 End Sub
 
 Public Sub Auto_Close()
