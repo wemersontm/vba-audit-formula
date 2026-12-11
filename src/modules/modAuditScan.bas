@@ -1,7 +1,7 @@
 Attribute VB_Name = "modAuditScan"
 Option Explicit
 
-Public Sub AuditRunScan(ByVal control As Object)
+Public Sub AuditRunScan(control As Office.IRibbonControl)
     Dim workbook As Workbook
     Dim issues As Collection
     Dim report As Worksheet
@@ -446,7 +446,7 @@ Private Sub AuditWriteRepairResult(ByVal report As Worksheet, ByVal item As clsA
     End If
 End Sub
 
-Public Sub AuditUndoLastRepairs(ByVal control As Object)
+Public Sub AuditUndoLastRepairs(control As Office.IRibbonControl)
     Dim index As Long
     Dim backup As clsFormulaBackup
     Dim workbook As Workbook

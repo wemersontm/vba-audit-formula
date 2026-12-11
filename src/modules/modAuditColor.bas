@@ -1,7 +1,7 @@
 Attribute VB_Name = "modAuditColor"
 Option Explicit
 
-Public Sub AuditColorSelection(ByVal control As Object)
+Public Sub AuditColorSelection(control As Office.IRibbonControl)
     Dim sourceRange As Range
     Dim scope As VbMsgBoxResult
     Dim changedCount As Long
@@ -58,7 +58,7 @@ Failed:
     AuditShowError "Classificação visual", failureNumber, failureDescription
 End Sub
 
-Public Sub AuditRestoreFont(ByVal control As Object)
+Public Sub AuditRestoreFont(control As Office.IRibbonControl)
     Dim index As Long
     Dim backup As clsFontBackup
     Dim workbook As Workbook

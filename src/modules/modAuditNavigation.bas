@@ -1,15 +1,15 @@
 Attribute VB_Name = "modAuditNavigation"
 Option Explicit
 
-Public Sub AuditShowPrecedents(ByVal control As Object)
+Public Sub AuditShowPrecedents(control As Office.IRibbonControl)
     AuditShowRelations True
 End Sub
 
-Public Sub AuditShowDependents(ByVal control As Object)
+Public Sub AuditShowDependents(control As Office.IRibbonControl)
     AuditShowRelations False
 End Sub
 
-Public Sub AuditNavigateBack(ByVal control As Object)
+Public Sub AuditNavigateBack(control As Office.IRibbonControl)
     Dim location As clsAuditLocation
     Dim workbook As Workbook
     Dim targetSheet As Worksheet

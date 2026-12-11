@@ -2,6 +2,8 @@
 
 Execute `.\tests\Validate-Project.ps1` para verificações estáticas, `.\tests\New-TestWorkbook.ps1` para gerar `Modelo_Teste.xlsx` e `.\tests\Run-ExcelTests.ps1` para testes do parser com Excel COM. Os testes funcionais precisam ser executados no Excel desktop Windows; o build COM também requer acesso confiável ao projeto VBA.
 
+A guia **Auditoria** aparece na faixa de opções do Excel, não como uma planilha do `Modelo_Teste.xlsx`. A planilha de relatório é criada somente quando a auditoria é executada.
+
 ## Casos do parser e classificador
 
 | # | Caso | Resultado esperado |

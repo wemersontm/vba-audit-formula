@@ -7,7 +7,7 @@
 3. Abra PowerShell na raiz deste repositório e execute `.\build\Build-Addin.ps1`.
 4. Confirme a criação de `dist\wm-formula-audit.xlam`.
 5. Execute `.\build\Install-Addin.ps1` ou copie o arquivo para uma pasta aprovada pela TI.
-6. No Excel, abra **Arquivo > Opções > Suplementos**. Em **Gerenciar: Suplementos do Excel**, selecione **Ir**, marque WM Formula Audit e confirme.
+6. No Excel, abra **Arquivo > Opções > Suplementos**. Em **Gerenciar: Suplementos do Excel**, selecione **Ir**, marque WM Formula Audit e confirme. A guia **Auditoria** aparece na faixa de opções, não como uma planilha; se não aparecer, feche e reabra o Excel após confirmar o suplemento.
 
 ## Classificação visual
 

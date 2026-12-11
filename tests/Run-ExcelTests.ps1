@@ -75,6 +75,11 @@ try {
     $workbook = $excel.Workbooks.Open($ModelPath, 0, $false)
     $macroPrefix = "'" + $addin.Name + "'!"
 
+    $excel.Run($macroPrefix + 'AuditRegisterHotkeys')
+    $passed++
+    $excel.Run($macroPrefix + 'AuditReleaseHotkeys')
+    $passed++
+
     $actual = $excel.Run($macroPrefix + 'AuditClassifyFormula', "='[External-Test.xlsx]Sheet1'!A1")
     Assert-Equal 'Classificação de link externo' 'Link externo' $actual
     $passed++
@@ -159,9 +164,17 @@ try {
     $issues = $excel.Run($macroPrefix + 'AuditCollectIssues', $workbook)
     $stopwatch.Stop()
     $issueTypes = @{}
+    $outlierFound = $false
     for ($index = 1; $index -le $issues.Count(); $index++) {
         $issue = $issues.Item($index)
         $issueType = [string]$issue.IssueType
+        if ($issueType -eq 'Fórmula fora do padrão' -and
+            $issue.SheetName -eq 'Calculos' -and $issue.CellAddress -eq 'D4') {
+            $outlierFound = $true
+            Assert-True 'Sugestão D4 deve ser corrigível com segurança' ([bool]$issue.Repairable)
+            Assert-Equal 'Sugestão segura deve preservar referências relativas em R1C1' '=RC[-3]+RC[-2]' $issue.RepairFormulaR1C1
+            $passed += 2
+        }
         $issue = $null
         if ($issueTypes.ContainsKey($issueType)) {
             $issueTypes[$issueType]++
@@ -174,6 +187,13 @@ try {
         Assert-True "Varredura deve detectar $requiredType" ($issueTypes.ContainsKey($requiredType))
         $passed++
     }
+    Assert-True 'A anomalia plantada em D4 deve aparecer no relatório de problemas' $outlierFound
+    $passed++
+    $worksheet = $workbook.Worksheets.Item('Calculos')
+    Assert-Equal 'A varredura não deve alterar a fórmula plantada' '=A4+B4+365' $worksheet.Range('D4').Formula
+    $passed++
+    Release-ComObject $worksheet
+    $worksheet = $null
     Assert-True 'Varredura deve registrar fórmulas não analisadas' ($issueTypes.ContainsKey('Fórmula não analisada'))
     $passed++
     Assert-True 'Varredura de 100 mil fórmulas deve levar menos de 30 segundos' ($stopwatch.Elapsed.TotalSeconds -lt 30)

@@ -1,7 +1,7 @@
 Attribute VB_Name = "modAuditCore"
 Option Explicit
 
-Public gAuditRibbon As Object
+Public gAuditRibbon As Office.IRibbonUI
 Public gAuditIgnoreHeaders As Boolean
 Public gAuditNavigationHistory As Collection
 Public gAuditFontBackups As Collection

@@ -1,24 +1,24 @@
 Attribute VB_Name = "modAuditRibbon"
 Option Explicit
 
-Public Sub AuditRibbonOnLoad(ByVal ribbon As Object)
+Public Sub AuditRibbonOnLoad(ribbon As Office.IRibbonUI)
     Set gAuditRibbon = ribbon
     AuditInitialize
     AuditRegisterHotkeys
 End Sub
 
-Public Sub AuditGetIgnoreHeaders(ByVal control As Object, ByRef returnedValue As Variant)
+Public Sub AuditGetIgnoreHeaders(control As Office.IRibbonControl, ByRef returnedValue As Variant)
     AuditInitialize
     returnedValue = gAuditIgnoreHeaders
 End Sub
 
-Public Sub AuditSetIgnoreHeaders(ByVal control As Object, ByVal pressed As Boolean)
+Public Sub AuditSetIgnoreHeaders(control As Office.IRibbonControl, pressed As Boolean)
     gAuditIgnoreHeaders = pressed
     SaveSetting "WMFormulaAudit", "Options", "IgnoreHeaders", CStr(pressed)
     If Not gAuditRibbon Is Nothing Then gAuditRibbon.InvalidateControl control.Id
 End Sub
 
-Public Sub AuditConfigureHardcodes(ByVal control As Object)
+Public Sub AuditConfigureHardcodes(control As Office.IRibbonControl)
     Dim currentValue As String
     Dim enteredValue As String
     Dim parts As Variant
@@ -45,7 +45,7 @@ Public Sub AuditConfigureHardcodes(ByVal control As Object)
     MsgBox "Exceções salvas. A próxima auditoria usará a nova lista.", vbInformation, "Exceções de constantes"
 End Sub
 
-Public Sub AuditOpenReport(ByVal control As Object)
+Public Sub AuditOpenReport(control As Office.IRibbonControl)
     Dim workbookName As String
     Dim workbook As Workbook
     Dim report As Worksheet
@@ -70,7 +70,7 @@ Failed:
     AuditShowError "Abrir relatório", Err.Number, Err.Description
 End Sub
 
-Public Sub AuditAbout(ByVal control As Object)
+Public Sub AuditAbout(control As Office.IRibbonControl)
     MsgBox "WM Formula Audit" & vbCrLf & _
            "Versão 0.1.0" & vbCrLf & _
            "Ferramenta de apoio à auditoria de fórmulas no Excel desktop.", _
@@ -80,14 +80,14 @@ End Sub
 Public Sub AuditRegisterHotkeys()
     Dim addinMacro As String
     addinMacro = "'" & ThisWorkbook.Name & "'!"
-    Application.OnKey "^+[", addinMacro & "AuditHotkeyPrecedents"
-    Application.OnKey "^+]", addinMacro & "AuditHotkeyDependents"
+    Application.OnKey "^+{[}", addinMacro & "AuditHotkeyPrecedents"
+    Application.OnKey "^+{]}", addinMacro & "AuditHotkeyDependents"
     Application.OnKey "^+{BACKSPACE}", addinMacro & "AuditHotkeyBack"
 End Sub
 
 Public Sub AuditReleaseHotkeys()
-    Application.OnKey "^+["
-    Application.OnKey "^+]"
+    Application.OnKey "^+{[}"
+    Application.OnKey "^+{]}"
     Application.OnKey "^+{BACKSPACE}"
 End Sub
 
