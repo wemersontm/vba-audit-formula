@@ -185,7 +185,6 @@ try {
     $resolvedSheet = $excel.Run($macroPrefix + 'AuditFindSheetByCodeName', $workbook, $sheetKey)
     Assert-Equal 'Chave da aba Calculos deve resolver para Calculos em .xlsx' 'Calculos' $resolvedSheet.Name
     $passed++
-    Release-ComObject $resolvedSheet
     $resolvedSheet = $null
     $cell = $worksheet.Range('A2')
     $references = $excel.Run($macroPrefix + 'AuditFindDependents', $cell)
