@@ -145,8 +145,6 @@ try {
     }
 
     $excel.Run("'" + $workbook.Name + "'!AuditValidateBuild")
-    $workbook.BuiltinDocumentProperties.Item('Title').Value = 'WM Formula Audit'
-    $workbook.BuiltinDocumentProperties.Item('Comments').Value = 'Ferramenta de apoio à auditoria de fórmulas no Excel desktop.'
     $workbook.IsAddin = $true
     $workbook.SaveAs($buildOutputPath, 55)
     $workbook.Close($false)
@@ -228,6 +226,34 @@ try {
     Add-ZipTextEntry -Archive $zip -EntryName '_rels/.rels' -Text $rootRels.OuterXml
 
     Add-ZipTextEntry -Archive $zip -EntryName 'customUI/customUI14.xml' -Text $ribbonXml.OuterXml
+
+    $corePropsEntry = $zip.GetEntry('docProps/core.xml')
+    if ($null -ne $corePropsEntry) {
+        $reader = New-Object System.IO.StreamReader($corePropsEntry.Open())
+        try {
+            [xml]$coreProps = $reader.ReadToEnd()
+        }
+        finally {
+            $reader.Dispose()
+        }
+        $dcNs = 'http://purl.org/dc/elements/1.1/'
+        $titleNode = $coreProps.SelectSingleNode("/*[local-name()='coreProperties']/*[local-name()='title']")
+        if ($null -eq $titleNode) {
+            $titleNode = $coreProps.CreateElement('dc', 'title', $dcNs)
+            [void]$coreProps.DocumentElement.AppendChild($titleNode)
+        }
+        $titleNode.InnerText = 'WM Formula Audit'
+
+        $descNode = $coreProps.SelectSingleNode("/*[local-name()='coreProperties']/*[local-name()='description']")
+        if ($null -eq $descNode) {
+            $descNode = $coreProps.CreateElement('dc', 'description', $dcNs)
+            [void]$coreProps.DocumentElement.AppendChild($descNode)
+        }
+        $descNode.InnerText = 'Ferramenta de apoio à auditoria de fórmulas no Excel desktop.'
+
+        Add-ZipTextEntry -Archive $zip -EntryName 'docProps/core.xml' -Text $coreProps.OuterXml
+    }
+
     $zip.Dispose()
     $zip = $null
 
