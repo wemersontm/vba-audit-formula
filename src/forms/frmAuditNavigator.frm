@@ -1,8 +1,10 @@
 Option Explicit
 
 Private WithEvents mList As MSForms.ListBox
+Private WithEvents mReturnButton As MSForms.CommandButton
 Private WithEvents mCloseButton As MSForms.CommandButton
 Private mTargets As Collection
+Private mOriginCell As Range
 Private mLoading As Boolean
 
 Private Sub UserForm_Initialize()
@@ -11,9 +13,10 @@ End Sub
 
 Private Sub EnsureControls()
     Dim listControl As MSForms.Control
+    Dim returnControl As MSForms.Control
     Dim closeControl As MSForms.Control
 
-    If Not mList Is Nothing And Not mCloseButton Is Nothing Then Exit Sub
+    If Not mList Is Nothing And Not mReturnButton Is Nothing And Not mCloseButton Is Nothing Then Exit Sub
 
     Me.Caption = "Navegação da auditoria"
     Me.Width = 550
@@ -29,6 +32,14 @@ Private Sub EnsureControls()
     mList.ColumnWidths = "110 pt;65 pt;100 pt;250 pt"
     mList.IntegralHeight = False
 
+    Set returnControl = Me.Controls.Add("Forms.CommandButton.1", "btnReturnOrigin", True)
+    returnControl.Left = 338
+    returnControl.Top = 250
+    returnControl.Width = 112
+    returnControl.Height = 24
+    Set mReturnButton = returnControl
+    mReturnButton.Caption = "Voltar à origem"
+
     Set closeControl = Me.Controls.Add("Forms.CommandButton.1", "btnClose", True)
     closeControl.Left = 458
     closeControl.Top = 250
@@ -39,12 +50,14 @@ Private Sub EnsureControls()
     mCloseButton.Caption = "Fechar"
 End Sub
 
-Public Sub LoadTargets(ByVal targets As Collection, ByVal windowCaption As String)
+Public Sub LoadTargets(ByVal targets As Collection, ByVal windowCaption As String, Optional ByVal originCell As Range = Nothing)
     Dim target As Range
     Dim listRow As Long
 
     EnsureControls
     Set mTargets = targets
+    Set mOriginCell = originCell
+    mReturnButton.Enabled = (Not mOriginCell Is Nothing)
     Me.Caption = windowCaption
     mLoading = True
     mList.Clear
@@ -78,6 +91,18 @@ Private Sub mList_KeyDown(ByVal KeyCode As MSForms.ReturnInteger, ByVal Shift As
         AuditNavigateToListItem mList.ListIndex, mTargets
         KeyCode = 0
     End If
+End Sub
+
+Private Sub mReturnButton_Click()
+    On Error GoTo Failed
+    If Not mOriginCell Is Nothing Then
+        Application.Goto mOriginCell, True
+    End If
+    Me.Hide
+    Exit Sub
+
+Failed:
+    AuditShowError "Retornar à célula de origem", Err.Number, Err.Description
 End Sub
 
 Private Sub mCloseButton_Click()

@@ -417,7 +417,7 @@ Private Sub AuditApplyOneRepair(ByVal workbook As Workbook, ByVal report As Work
 
     Set backup = New clsFormulaBackup
     backup.WorkbookName = workbook.FullName
-    backup.SheetCodeName = targetSheet.CodeName
+    backup.SheetCodeName = AuditGetSheetKey(targetSheet)
     backup.CellAddress = item.CellAddress
     backup.OriginalFormula = CStr(target.FormulaR1C1)
     backup.SuggestedFormula = item.RepairFormulaR1C1

@@ -62,7 +62,7 @@ Public Sub AuditRememberCurrentLocation()
     AuditInitialize
     Set location = New clsAuditLocation
     location.WorkbookName = ActiveWorkbook.FullName
-    location.SheetCodeName = ActiveSheet.CodeName
+    location.SheetCodeName = AuditGetSheetKey(ActiveSheet)
     location.CellAddress = Selection.Cells(1, 1).Address(False, False)
 
     If gAuditNavigationHistory.Count = 50 Then gAuditNavigationHistory.Remove 1
@@ -125,7 +125,7 @@ Private Sub AuditShowRelations(ByVal showPrecedents As Boolean)
         Exit Sub
     End If
     Load frmAuditNavigator
-    frmAuditNavigator.LoadTargets targets, caption
+    frmAuditNavigator.LoadTargets targets, caption, currentCell
     frmAuditNavigator.Show vbModeless
     Exit Sub
 
@@ -137,17 +137,31 @@ Public Function AuditVerifyNavigatorForm(ByVal sourceCell As Range) As Long
     Dim targets As Collection
     Set targets = AuditGetPrecedents(sourceCell)
     Load frmAuditNavigator
-    frmAuditNavigator.LoadTargets targets, "Teste de navegação"
+    frmAuditNavigator.LoadTargets targets, "Teste de navegação", sourceCell
     AuditVerifyNavigatorForm = targets.Count
     Unload frmAuditNavigator
 End Function
 
-Private Function AuditFindDependents(ByVal sourceCell As Range) As Collection
+Public Function AuditFindDependents(ByVal sourceCell As Range) As Collection
     Dim targets As Collection
     Dim workbook As Workbook
     Dim sheet As Worksheet
     Dim usedRange As Range
-    Dim formulaCells As Range
+    Dim formulaValues As Variant
+    Dim formulaValue As Variant
+    Dim formulaText As String
+    Dim rowCount As Long
+    Dim columnCount As Long
+    Dim rowIndex As Long
+    Dim columnIndex As Long
+    Dim isSingleCell As Boolean
+    Dim sameSheet As Boolean
+    Dim sourceSheetName As String
+    Dim matchingNames As Collection
+    Dim definedName As Name
+    Dim nameRange As Range
+    Dim localName As String
+    Dim candidate As Boolean
     Dim cell As Range
     Dim references As Collection
     Dim referenceRange As Range
@@ -161,39 +175,73 @@ Private Function AuditFindDependents(ByVal sourceCell As Range) As Collection
     priorStatusBar = Application.StatusBar
     Set targets = New Collection
     Set workbook = sourceCell.Worksheet.Parent
+    sourceSheetName = sourceCell.Worksheet.Name
+
+    Set matchingNames = New Collection
+    For Each definedName In workbook.Names
+        Set nameRange = Nothing
+        On Error Resume Next
+        Set nameRange = definedName.RefersToRange
+        On Error GoTo 0
+        If Not nameRange Is Nothing Then
+            If AuditAreSameSheet(nameRange.Worksheet, sourceCell.Worksheet) Then
+                If Not Application.Intersect(nameRange, sourceCell) Is Nothing Then
+                    localName = CStr(definedName.Name)
+                    If InStrRev(localName, "!") > 0 Then localName = Mid$(localName, InStrRev(localName, "!") + 1)
+                    matchingNames.Add localName
+                End If
+            End If
+        End If
+    Next definedName
+
     For Each sheet In workbook.Worksheets
         If Not AuditIsReportSheet(sheet) Then
+            sameSheet = AuditAreSameSheet(sheet, sourceCell.Worksheet)
             Set usedRange = sheet.UsedRange
-            Set formulaCells = Nothing
-            On Error Resume Next
-            Set formulaCells = usedRange.SpecialCells(xlCellTypeFormulas)
-            On Error GoTo 0
+            rowCount = usedRange.Rows.Count
+            columnCount = usedRange.Columns.Count
+            isSingleCell = (rowCount = 1 And columnCount = 1)
+            formulaValues = usedRange.Formula
 
-            If Not formulaCells Is Nothing Then
-                For Each cell In formulaCells.Cells
-                    If Not (cell.Worksheet.CodeName = sourceCell.Worksheet.CodeName And _
-                            cell.Address = sourceCell.Address) And _
-                       AuditFormulaIsSupported(CStr(cell.Formula)) And Not cell.HasArray Then
-                        Set references = AuditGetPrecedents(cell)
-                        found = False
-                        For Each referenceRange In references
-                            If referenceRange.Worksheet.CodeName = sourceCell.Worksheet.CodeName Then
-                                If Not Application.Intersect(referenceRange, sourceCell) Is Nothing Then
-                                    found = True
-                                    Exit For
+            For rowIndex = 1 To rowCount
+                For columnIndex = 1 To columnCount
+                    If isSingleCell Then
+                        formulaValue = formulaValues
+                    Else
+                        formulaValue = formulaValues(rowIndex, columnIndex)
+                    End If
+
+                    If VarType(formulaValue) = vbString Then
+                        formulaText = CStr(formulaValue)
+                        If Left$(formulaText, 1) = "=" Then
+                            candidate = AuditFormulaMightReference(formulaText, sameSheet, sourceSheetName, matchingNames)
+                            If candidate Then
+                                Set cell = usedRange.Cells(rowIndex, columnIndex)
+                                If Not (sameSheet And cell.Address = sourceCell.Address) And _
+                                   AuditFormulaIsSupported(formulaText) And Not cell.HasArray Then
+                                    Set references = AuditGetPrecedents(cell)
+                                    found = False
+                                    For Each referenceRange In references
+                                        If AuditAreSameSheet(referenceRange.Worksheet, sourceCell.Worksheet) Then
+                                            If Not Application.Intersect(referenceRange, sourceCell) Is Nothing Then
+                                                found = True
+                                                Exit For
+                                            End If
+                                        End If
+                                    Next referenceRange
+                                    If found Then targets.Add cell
                                 End If
                             End If
-                        Next referenceRange
-                        If found Then targets.Add cell
+                        End If
                     End If
 
                     progress = progress + 1
-                    If progress Mod 5000 = 0 Then
-                        Application.StatusBar = "Auditoria: procurando dependentes (" & Format$(progress, "#,##0") & " fórmulas)..."
+                    If progress Mod 10000 = 0 Then
+                        Application.StatusBar = "Auditoria: procurando dependentes (" & Format$(progress, "#,##0") & " células)..."
                         DoEvents
                     End If
-                Next cell
-            End If
+                Next columnIndex
+            Next rowIndex
         End If
     Next sheet
     Application.StatusBar = priorStatusBar
@@ -207,4 +255,24 @@ Failed:
     Application.StatusBar = priorStatusBar
     On Error GoTo 0
     Err.Raise failureNumber, "AuditFindDependents", failureDescription
+End Function
+
+Private Function AuditFormulaMightReference(ByVal formulaText As String, ByVal sameSheet As Boolean, _
+                                            ByVal sourceSheetName As String, ByVal matchingNames As Collection) As Boolean
+    Dim item As Variant
+
+    For Each item In matchingNames
+        If InStr(1, formulaText, CStr(item), vbTextCompare) > 0 Then
+            AuditFormulaMightReference = True
+            Exit Function
+        End If
+    Next item
+
+    If sameSheet Then
+        AuditFormulaMightReference = (formulaText Like "*[0-9]*")
+    Else
+        If InStr(1, formulaText, "!", vbBinaryCompare) > 0 Then
+            AuditFormulaMightReference = (InStr(1, formulaText, sourceSheetName, vbTextCompare) > 0)
+        End If
+    End If
 End Function

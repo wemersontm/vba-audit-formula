@@ -180,6 +180,37 @@ try {
     Release-ComObject $worksheet
     $worksheet = $null
 
+    $worksheet = $workbook.Worksheets.Item('Calculos')
+    $sheetKey = [string]$excel.Run($macroPrefix + 'AuditGetSheetKey', $worksheet)
+    $resolvedSheet = $excel.Run($macroPrefix + 'AuditFindSheetByCodeName', $workbook, $sheetKey)
+    Assert-Equal 'Chave da aba Calculos deve resolver para Calculos em .xlsx' 'Calculos' $resolvedSheet.Name
+    $passed++
+    Release-ComObject $resolvedSheet
+    $resolvedSheet = $null
+    $cell = $worksheet.Range('A2')
+    $references = $excel.Run($macroPrefix + 'AuditFindDependents', $cell)
+    Assert-Equal 'Calculos!A2 deve ter 1 dependente local (D2)' 1 $references.Count()
+    Assert-Equal 'Dependente local de A2 deve ser D2' 'D2' $references.Item(1).Address($false, $false)
+    $passed += 2
+    Release-RangeCollection $references
+    $references = $null
+    Release-ComObject $cell
+    $cell = $null
+    Release-ComObject $worksheet
+    $worksheet = $null
+
+    $worksheet = $workbook.Worksheets.Item('Entradas')
+    $cell = $worksheet.Range('B2')
+    $references = $excel.Run($macroPrefix + 'AuditFindDependents', $cell)
+    Assert-Equal 'Entradas!B2 deve ter 2 dependentes em Calculos (D7 e D8)' 2 $references.Count()
+    $passed++
+    Release-RangeCollection $references
+    $references = $null
+    Release-ComObject $cell
+    $cell = $null
+    Release-ComObject $worksheet
+    $worksheet = $null
+
     $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
     $issues = $excel.Run($macroPrefix + 'AuditCollectIssues', $workbook)
     $stopwatch.Stop()

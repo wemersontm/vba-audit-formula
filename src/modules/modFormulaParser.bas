@@ -276,7 +276,7 @@ End Function
 
 Private Sub AuditAddUniqueReference(ByVal references As Collection, ByVal referenceRange As Range)
     Dim key As String
-    key = referenceRange.Worksheet.CodeName & "!" & referenceRange.Address(False, False)
+    key = AuditGetSheetKey(referenceRange.Worksheet) & "!" & referenceRange.Address(False, False)
     On Error Resume Next
     references.Add referenceRange, key
     On Error GoTo 0

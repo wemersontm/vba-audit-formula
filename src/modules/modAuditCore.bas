@@ -37,6 +37,25 @@ Public Function AuditIsReportSheet(ByVal sheet As Worksheet) As Boolean
     End If
 End Function
 
+Public Function AuditGetSheetKey(ByVal sheet As Worksheet) As String
+    If sheet Is Nothing Then Exit Function
+    If Len(sheet.CodeName) > 0 Then
+        AuditGetSheetKey = "CODE:" & sheet.CodeName
+    Else
+        AuditGetSheetKey = "NAME:" & sheet.Name
+    End If
+End Function
+
+Public Function AuditAreSameSheet(ByVal firstSheet As Worksheet, ByVal secondSheet As Worksheet) As Boolean
+    If firstSheet Is Nothing Or secondSheet Is Nothing Then Exit Function
+    If firstSheet Is secondSheet Then
+        AuditAreSameSheet = True
+    Else
+        AuditAreSameSheet = (StrComp(firstSheet.Parent.FullName, secondSheet.Parent.FullName, vbTextCompare) = 0 And _
+                             StrComp(firstSheet.Name, secondSheet.Name, vbTextCompare) = 0)
+    End If
+End Function
+
 Public Sub AuditLoadHardcodeExceptions()
     Dim configured As String
     Dim parts As Variant

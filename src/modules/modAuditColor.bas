@@ -132,7 +132,7 @@ Private Function AuditTryGetColor(ByVal cell As Range, ByRef changedCount As Lon
         End Select
     End If
 
-    backupKey = cell.Worksheet.Parent.FullName & "|" & cell.Worksheet.CodeName & "|" & cell.Address(False, False)
+    backupKey = cell.Worksheet.Parent.FullName & "|" & AuditGetSheetKey(cell.Worksheet) & "|" & cell.Address(False, False)
     keyExists = False
     On Error Resume Next
     Set existingBackup = gAuditFontBackups(backupKey)
@@ -143,7 +143,7 @@ Private Function AuditTryGetColor(ByVal cell As Range, ByRef changedCount As Lon
     If Not keyExists Then
         Set backup = New clsFontBackup
         backup.WorkbookName = cell.Worksheet.Parent.FullName
-        backup.SheetCodeName = cell.Worksheet.CodeName
+        backup.SheetCodeName = AuditGetSheetKey(cell.Worksheet)
         backup.CellAddress = cell.Address(False, False)
         gAuditFontBackups.Add backup, backupKey
     End If
@@ -166,10 +166,28 @@ End Function
 
 Public Function AuditFindSheetByCodeName(ByVal workbook As Workbook, ByVal sheetCodeName As String) As Worksheet
     Dim sheet As Worksheet
-    For Each sheet In workbook.Worksheets
-        If StrComp(sheet.CodeName, sheetCodeName, vbTextCompare) = 0 Then
-            Set AuditFindSheetByCodeName = sheet
-            Exit Function
-        End If
-    Next sheet
+    Dim targetKey As String
+
+    If workbook Is Nothing Or Len(sheetCodeName) = 0 Then Exit Function
+
+    If Left$(sheetCodeName, 5) = "CODE:" Then
+        targetKey = Mid$(sheetCodeName, 6)
+        For Each sheet In workbook.Worksheets
+            If Len(sheet.CodeName) > 0 And StrComp(sheet.CodeName, targetKey, vbTextCompare) = 0 Then
+                Set AuditFindSheetByCodeName = sheet
+                Exit Function
+            End If
+        Next sheet
+    ElseIf Left$(sheetCodeName, 5) = "NAME:" Then
+        targetKey = Mid$(sheetCodeName, 6)
+        Set AuditFindSheetByCodeName = AuditGetWorksheet(workbook, targetKey)
+    Else
+        For Each sheet In workbook.Worksheets
+            If Len(sheet.CodeName) > 0 And StrComp(sheet.CodeName, sheetCodeName, vbTextCompare) = 0 Then
+                Set AuditFindSheetByCodeName = sheet
+                Exit Function
+            End If
+        Next sheet
+        Set AuditFindSheetByCodeName = AuditGetWorksheet(workbook, sheetCodeName)
+    End If
 End Function
