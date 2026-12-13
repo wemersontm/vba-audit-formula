@@ -34,12 +34,15 @@ Public Function AuditHasNumericHardcode(ByVal formulaText As String) As Boolean
     Dim tokenEnd As Long
     Dim precedingCharacter As String
     Dim followingCharacter As String
+    Dim numericValue As Double
+    Dim beforeSignIndex As Long
+    Dim beforeSignChar As String
 
     plainFormula = AuditRemoveStringLiterals(formulaText)
     Set expression = CreateObject("VBScript.RegExp")
     expression.Global = True
     expression.IgnoreCase = True
-    expression.Pattern = "[+-]?[0-9]+([.][0-9]+)?([Ee][+-]?[0-9]+)?"
+    expression.Pattern = "[0-9]+([.][0-9]+)?([Ee][+-]?[0-9]+)?"
     Set matches = expression.Execute(plainFormula)
 
     For Each match In matches
@@ -52,8 +55,25 @@ Public Function AuditHasNumericHardcode(ByVal formulaText As String) As Boolean
         If tokenEnd < Len(plainFormula) Then followingCharacter = Mid$(plainFormula, tokenEnd + 1, 1)
 
         If Not AuditIsIdentifierCharacter(precedingCharacter) And precedingCharacter <> "$" And _
-           Not AuditIsIdentifierCharacter(followingCharacter) And followingCharacter <> "$" Then
-            If Not AuditIsIgnoredHardcode(CDbl(Val(token))) Then
+           precedingCharacter <> ":" And precedingCharacter <> "'" And _
+           Not AuditIsIdentifierCharacter(followingCharacter) And followingCharacter <> "$" And _
+           followingCharacter <> ":" And followingCharacter <> "'" Then
+            numericValue = CDbl(Val(token))
+            If precedingCharacter = "-" Then
+                beforeSignIndex = tokenStart - 1
+                Do While beforeSignIndex > 0 And Mid$(plainFormula, beforeSignIndex, 1) = " "
+                    beforeSignIndex = beforeSignIndex - 1
+                Loop
+                If beforeSignIndex = 0 Then
+                    numericValue = -numericValue
+                Else
+                    beforeSignChar = Mid$(plainFormula, beforeSignIndex, 1)
+                    If InStr(1, "=(,;+-*/^&<>", beforeSignChar, vbBinaryCompare) > 0 Then
+                        numericValue = -numericValue
+                    End If
+                End If
+            End If
+            If Not AuditIsIgnoredHardcode(numericValue) Then
                 AuditHasNumericHardcode = True
                 Exit Function
             End If

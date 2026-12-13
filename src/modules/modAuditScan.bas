@@ -65,68 +65,72 @@ Public Function AuditCollectIssues(ByVal workbook As Workbook) As Collection
     priorStatusBar = Application.StatusBar
     Set issues = New Collection
     For Each sheet In workbook.Worksheets
-        Set usedRange = sheet.UsedRange
-        totalCells = totalCells + usedRange.Cells.CountLarge
+        If Not AuditIsReportSheet(sheet) Then
+            Set usedRange = sheet.UsedRange
+            totalCells = totalCells + usedRange.Cells.CountLarge
+        End If
     Next sheet
 
     For Each sheet In workbook.Worksheets
-        Set usedRange = sheet.UsedRange
-        rowCount = usedRange.Rows.Count
-        columnCount = usedRange.Columns.Count
-        isSingleCell = (rowCount = 1 And columnCount = 1)
-        formulaValues = usedRange.Formula
-        cellValues = usedRange.Value2
+        If Not AuditIsReportSheet(sheet) Then
+            Set usedRange = sheet.UsedRange
+            rowCount = usedRange.Rows.Count
+            columnCount = usedRange.Columns.Count
+            isSingleCell = (rowCount = 1 And columnCount = 1)
+            formulaValues = usedRange.Formula
+            cellValues = usedRange.Value2
 
-        For rowIndex = 1 To rowCount
-            For columnIndex = 1 To columnCount
-                Set cell = usedRange.Cells(rowIndex, columnIndex)
-                If isSingleCell Then
-                    formulaValue = formulaValues
-                    cellValue = cellValues
-                Else
-                    formulaValue = formulaValues(rowIndex, columnIndex)
-                    cellValue = cellValues(rowIndex, columnIndex)
-                End If
-                formulaText = vbNullString
-                If VarType(formulaValue) = vbString Then
-                    If Left$(CStr(formulaValue), 1) = "=" Then formulaText = CStr(formulaValue)
-                End If
-
-                If Not (gAuditIgnoreHeaders And cell.Row = 1) Then
-                    If IsError(cellValue) Then
-                        Set item = AuditMakeIssue(cell, AuditErrorType(cell.Text), "Alta", formulaValue, cellValue, True)
-                        issues.Add item
+            For rowIndex = 1 To rowCount
+                For columnIndex = 1 To columnCount
+                    Set cell = usedRange.Cells(rowIndex, columnIndex)
+                    If isSingleCell Then
+                        formulaValue = formulaValues
+                        cellValue = cellValues
+                    Else
+                        formulaValue = formulaValues(rowIndex, columnIndex)
+                        cellValue = cellValues(rowIndex, columnIndex)
+                    End If
+                    formulaText = vbNullString
+                    If VarType(formulaValue) = vbString Then
+                        If Left$(CStr(formulaValue), 1) = "=" Then formulaText = CStr(formulaValue)
                     End If
 
-                    If Len(formulaText) > 0 Then
-                        If cell.HasArray Or Not AuditFormulaIsSupported(formulaText) Then
-                            Set item = AuditMakeIssue(cell, "Fórmula não analisada", "Informativa", formulaValue, cellValue, True)
-                            If cell.HasArray Then
-                                item.Reason = "Fórmulas matriciais não são analisadas nem corrigidas pelo MVP."
-                            Else
-                                item.Reason = "A fórmula contém sintaxe ou recursos fora do escopo seguro do analisador."
-                            End If
+                    If Not (gAuditIgnoreHeaders And cell.Row = 1) Then
+                        If IsError(cellValue) Then
+                            Set item = AuditMakeIssue(cell, AuditErrorType(cell.Text), "Alta", formulaValue, cellValue, True)
                             issues.Add item
-                        Else
-                            If AuditHasNumericHardcode(formulaText) Then
-                                Set item = AuditMakeIssue(cell, "Constante numérica na fórmula", "Média", formulaValue, cellValue, True)
-                                item.Reason = "A fórmula contém uma constante numérica fora da lista padrão de exceções."
+                        End If
+
+                        If Len(formulaText) > 0 Then
+                            If cell.HasArray Or Not AuditFormulaIsSupported(formulaText) Then
+                                Set item = AuditMakeIssue(cell, "Fórmula não analisada", "Informativa", formulaValue, cellValue, True)
+                                If cell.HasArray Then
+                                    item.Reason = "Fórmulas matriciais não são analisadas nem corrigidas pelo MVP."
+                                Else
+                                    item.Reason = "A fórmula contém sintaxe ou recursos fora do escopo seguro do analisador."
+                                End If
                                 issues.Add item
+                            Else
+                                If AuditHasNumericHardcode(formulaText) Then
+                                    Set item = AuditMakeIssue(cell, "Constante numérica na fórmula", "Média", formulaValue, cellValue, True)
+                                    item.Reason = "A fórmula contém uma constante numérica fora da lista padrão de exceções."
+                                    issues.Add item
+                                End If
+                                Set item = AuditCreateOutlierIssue(cell)
+                                If Not item Is Nothing Then issues.Add item
                             End If
-                            Set item = AuditCreateOutlierIssue(cell)
-                            If Not item Is Nothing Then issues.Add item
                         End If
                     End If
-                End If
 
-                scanned = scanned + 1
-                If totalCells > 5000 And scanned Mod 5000 = 0 Then
-                    Application.StatusBar = "Auditoria: analisadas " & Format$(scanned, "#,##0") & _
-                                            " de " & Format$(totalCells, "#,##0") & " células..."
-                    DoEvents
-                End If
-            Next columnIndex
-        Next rowIndex
+                    scanned = scanned + 1
+                    If totalCells > 5000 And scanned Mod 5000 = 0 Then
+                        Application.StatusBar = "Auditoria: analisadas " & Format$(scanned, "#,##0") & _
+                                                " de " & Format$(totalCells, "#,##0") & " células..."
+                        DoEvents
+                    End If
+                Next columnIndex
+            Next rowIndex
+        End If
     Next sheet
     Application.StatusBar = priorStatusBar
     Set AuditCollectIssues = issues
@@ -301,7 +305,7 @@ Private Function AuditCreateReport(ByVal workbook As Workbook, ByVal issues As C
         End If
         report.Cells(rowIndex, 3).Value = item.IssueType
         AuditWriteFormulaLiteral report.Cells(rowIndex, 4), item.FormulaText
-        report.Cells(rowIndex, 5).Value = item.CellValue
+        AuditWriteFormulaLiteral report.Cells(rowIndex, 5), item.CellValue
         report.Cells(rowIndex, 6).Value = item.Severity
         AuditWriteFormulaLiteral report.Cells(rowIndex, 7), item.FormulaText
         AuditWriteFormulaLiteral report.Cells(rowIndex, 8), item.SuggestedFormula
@@ -451,7 +455,9 @@ Private Sub AuditWriteRepairResult(ByVal report As Worksheet, ByVal item As clsA
 End Sub
 
 Private Sub AuditWriteFormulaLiteral(ByVal targetCell As Range, ByVal formulaText As String)
-    If Left$(formulaText, 1) = "=" Or Left$(formulaText, 1) = "'" Then
+    Dim firstChar As String
+    firstChar = Left$(formulaText, 1)
+    If firstChar = "=" Or firstChar = "'" Or firstChar = "#" Then
         targetCell.Value = "'" & formulaText
     Else
         targetCell.Value = formulaText

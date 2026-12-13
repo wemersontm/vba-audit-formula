@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$OutputPath
 )
@@ -145,6 +145,8 @@ try {
     }
 
     $excel.Run("'" + $workbook.Name + "'!AuditValidateBuild")
+    $workbook.BuiltinDocumentProperties.Item('Title').Value = 'WM Formula Audit'
+    $workbook.BuiltinDocumentProperties.Item('Comments').Value = 'Ferramenta de apoio à auditoria de fórmulas no Excel desktop.'
     $workbook.IsAddin = $true
     $workbook.SaveAs($buildOutputPath, 55)
     $workbook.Close($false)

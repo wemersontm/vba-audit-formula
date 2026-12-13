@@ -84,7 +84,7 @@ Failed:
 End Sub
 
 Private Sub AuditShowRelations(ByVal showPrecedents As Boolean)
-    Dim activeCell As Range
+    Dim currentCell As Range
     Dim targets As Collection
     Dim caption As String
 
@@ -98,32 +98,33 @@ Private Sub AuditShowRelations(ByVal showPrecedents As Boolean)
         MsgBox "Selecione uma única célula para navegar.", vbInformation, "WM Formula Audit"
         Exit Sub
     End If
-    Set activeCell = ActiveCell
-    If Selection.Cells.CountLarge <> 1 Then
+    Set currentCell = Application.ActiveCell
+    If currentCell Is Nothing Or Selection.Cells.CountLarge <> 1 Then
         MsgBox "Selecione uma única célula para navegar.", vbInformation, "WM Formula Audit"
         Exit Sub
     End If
 
     If showPrecedents Then
-        If Not activeCell.HasFormula Then
+        If Not currentCell.HasFormula Then
             MsgBox "A célula ativa não contém uma fórmula.", vbInformation, "WM Formula Audit"
             Exit Sub
         End If
-        If Not AuditFormulaIsSupported(CStr(activeCell.Formula)) Or activeCell.HasArray Then
+        If Not AuditFormulaIsSupported(CStr(currentCell.Formula)) Or currentCell.HasArray Then
             MsgBox "A fórmula contém recursos não analisados pelo suplemento.", vbInformation, "WM Formula Audit"
             Exit Sub
         End If
-        Set targets = AuditGetPrecedents(activeCell)
-        caption = "Precedentes diretos de " & activeCell.Worksheet.Name & "!" & activeCell.Address(False, False)
+        Set targets = AuditGetPrecedents(currentCell)
+        caption = "Precedentes diretos de " & currentCell.Worksheet.Name & "!" & currentCell.Address(False, False)
     Else
-        Set targets = AuditFindDependents(activeCell)
-        caption = "Dependentes diretos de " & activeCell.Worksheet.Name & "!" & activeCell.Address(False, False)
+        Set targets = AuditFindDependents(currentCell)
+        caption = "Dependentes diretos de " & currentCell.Worksheet.Name & "!" & currentCell.Address(False, False)
     End If
 
     If targets.Count = 0 Then
         MsgBox "Nenhuma referência direta foi encontrada.", vbInformation, "WM Formula Audit"
         Exit Sub
     End If
+    Load frmAuditNavigator
     frmAuditNavigator.LoadTargets targets, caption
     frmAuditNavigator.Show vbModeless
     Exit Sub
@@ -131,6 +132,15 @@ Private Sub AuditShowRelations(ByVal showPrecedents As Boolean)
 Failed:
     AuditShowError "Navegação de precedentes/dependentes", Err.Number, Err.Description
 End Sub
+
+Public Function AuditVerifyNavigatorForm(ByVal sourceCell As Range) As Long
+    Dim targets As Collection
+    Set targets = AuditGetPrecedents(sourceCell)
+    Load frmAuditNavigator
+    frmAuditNavigator.LoadTargets targets, "Teste de navegação"
+    AuditVerifyNavigatorForm = targets.Count
+    Unload frmAuditNavigator
+End Function
 
 Private Function AuditFindDependents(ByVal sourceCell As Range) As Collection
     Dim targets As Collection
@@ -152,36 +162,38 @@ Private Function AuditFindDependents(ByVal sourceCell As Range) As Collection
     Set targets = New Collection
     Set workbook = sourceCell.Worksheet.Parent
     For Each sheet In workbook.Worksheets
-        Set usedRange = sheet.UsedRange
-        Set formulaCells = Nothing
-        On Error Resume Next
-        Set formulaCells = usedRange.SpecialCells(xlCellTypeFormulas)
-        On Error GoTo 0
+        If Not AuditIsReportSheet(sheet) Then
+            Set usedRange = sheet.UsedRange
+            Set formulaCells = Nothing
+            On Error Resume Next
+            Set formulaCells = usedRange.SpecialCells(xlCellTypeFormulas)
+            On Error GoTo 0
 
-        If Not formulaCells Is Nothing Then
-            For Each cell In formulaCells.Cells
-                If Not (cell.Worksheet.CodeName = sourceCell.Worksheet.CodeName And _
-                        cell.Address = sourceCell.Address) And _
-                   AuditFormulaIsSupported(CStr(cell.Formula)) And Not cell.HasArray Then
-                    Set references = AuditGetPrecedents(cell)
-                    found = False
-                    For Each referenceRange In references
-                        If referenceRange.Worksheet.CodeName = sourceCell.Worksheet.CodeName Then
-                            If Not Application.Intersect(referenceRange, sourceCell) Is Nothing Then
-                                found = True
-                                Exit For
+            If Not formulaCells Is Nothing Then
+                For Each cell In formulaCells.Cells
+                    If Not (cell.Worksheet.CodeName = sourceCell.Worksheet.CodeName And _
+                            cell.Address = sourceCell.Address) And _
+                       AuditFormulaIsSupported(CStr(cell.Formula)) And Not cell.HasArray Then
+                        Set references = AuditGetPrecedents(cell)
+                        found = False
+                        For Each referenceRange In references
+                            If referenceRange.Worksheet.CodeName = sourceCell.Worksheet.CodeName Then
+                                If Not Application.Intersect(referenceRange, sourceCell) Is Nothing Then
+                                    found = True
+                                    Exit For
+                                End If
                             End If
-                        End If
-                    Next referenceRange
-                    If found Then targets.Add cell
-                End If
+                        Next referenceRange
+                        If found Then targets.Add cell
+                    End If
 
-                progress = progress + 1
-                If progress Mod 5000 = 0 Then
-                    Application.StatusBar = "Auditoria: procurando dependentes (" & Format$(progress, "#,##0") & " fórmulas)..."
-                    DoEvents
-                End If
-            Next cell
+                    progress = progress + 1
+                    If progress Mod 5000 = 0 Then
+                        Application.StatusBar = "Auditoria: procurando dependentes (" & Format$(progress, "#,##0") & " fórmulas)..."
+                        DoEvents
+                    End If
+                Next cell
+            End If
         End If
     Next sheet
     Application.StatusBar = priorStatusBar

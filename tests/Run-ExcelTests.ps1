@@ -106,13 +106,31 @@ try {
     Assert-False 'Referência A1 não é constante numérica' ([bool]$actual)
     $passed++
 
+    $actual = $excel.Run($macroPrefix + 'AuditHasNumericHardcode', '=A4+B4+365')
+    Assert-True 'Constante 365 após operador + deve ser detectada' ([bool]$actual)
+    $passed++
+
+    $originalIgnoreHeaders = [bool]$excel.Run($macroPrefix + 'AuditReadIgnoreHeaders')
+    try {
+        $excel.Run($macroPrefix + 'AuditWriteIgnoreHeaders', $true)
+        Assert-True 'Ignorar cabeçalhos deve persistir como verdadeiro' ([bool]$excel.Run($macroPrefix + 'AuditReadIgnoreHeaders'))
+        $excel.Run($macroPrefix + 'AuditWriteIgnoreHeaders', $false)
+        Assert-False 'Ignorar cabeçalhos deve persistir como falso' ([bool]$excel.Run($macroPrefix + 'AuditReadIgnoreHeaders'))
+        $passed += 2
+    }
+    finally {
+        $excel.Run($macroPrefix + 'AuditWriteIgnoreHeaders', $originalIgnoreHeaders)
+    }
+
     $worksheet = $workbook.Worksheets.Item('Calculos')
     $cell = $worksheet.Range('D2')
     $references = $excel.Run($macroPrefix + 'AuditGetPrecedents', $cell)
     Assert-Equal 'D2 deve ter dois precedentes locais' 2 $references.Count()
     Assert-Equal 'Primeiro precedente local' 'A2' $references.Item(1).Address($false, $false)
     Assert-Equal 'Segundo precedente local' 'B2' $references.Item(2).Address($false, $false)
-    $passed += 3
+    $navCount = $excel.Run($macroPrefix + 'AuditVerifyNavigatorForm', $cell)
+    Assert-Equal 'Formulário de navegação deve carregar precedentes de D2' 2 $navCount
+    $passed += 4
     Release-RangeCollection $references
     $references = $null
     Release-ComObject $cell
@@ -139,7 +157,9 @@ try {
     Assert-Equal 'Nome definido deve resolver para uma faixa' 1 $references.Count()
     Assert-Equal 'Nome definido aponta para Entradas' 'Entradas' $references.Item(1).Worksheet.Name
     Assert-Equal 'Endereço do nome definido' 'B2:B6' $references.Item(1).Address($false, $false)
-    $passed += 3
+    $navCount = $excel.Run($macroPrefix + 'AuditVerifyNavigatorForm', $cell)
+    Assert-Equal 'Formulário de navegação deve suportar precedente multi-célula (D8)' 1 $navCount
+    $passed += 4
     Release-RangeCollection $references
     $references = $null
     Release-ComObject $cell
@@ -183,7 +203,7 @@ try {
             $issueTypes[$issueType] = 1
         }
     }
-    foreach ($requiredType in @('Erro #REF!', 'Erro #DIV/0!', 'Erro #N/D', 'Erro #NOME?', 'Erro #VALOR!', 'Erro #NUM!', 'Erro #NULO!', 'Fórmula fora do padrão')) {
+    foreach ($requiredType in @('Erro #REF!', 'Erro #DIV/0!', 'Erro #N/D', 'Erro #NOME?', 'Erro #VALOR!', 'Erro #NUM!', 'Erro #NULO!', 'Fórmula fora do padrão', 'Constante numérica na fórmula')) {
         Assert-True "Varredura deve detectar $requiredType" ($issueTypes.ContainsKey($requiredType))
         $passed++
     }

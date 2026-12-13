@@ -18,13 +18,24 @@ Private mOldCalculation As XlCalculation
 Private mOldStatusBar As Variant
 
 Public Sub AuditInitialize()
+    Dim savedIgnoreHeaders As String
     If gAuditNavigationHistory Is Nothing Then Set gAuditNavigationHistory = New Collection
     If gAuditFontBackups Is Nothing Then Set gAuditFontBackups = New Collection
     If gAuditFormulaBackups Is Nothing Then Set gAuditFormulaBackups = New Collection
-    gAuditIgnoreHeaders = (GetSetting("WMFormulaAudit", "Options", "IgnoreHeaders", "False") = "True")
+    savedIgnoreHeaders = UCase$(Trim$(GetSetting("WMFormulaAudit", "Options", "IgnoreHeaders", "False")))
+    gAuditIgnoreHeaders = (savedIgnoreHeaders = "TRUE" Or savedIgnoreHeaders = "VERDADEIRO" Or savedIgnoreHeaders = "1")
     gAuditLastReportSheet = GetSetting("WMFormulaAudit", "State", "LastReport", vbNullString)
     AuditLoadHardcodeExceptions
 End Sub
+
+Public Function AuditIsReportSheet(ByVal sheet As Worksheet) As Boolean
+    If sheet Is Nothing Then Exit Function
+    If Left$(sheet.Name, 10) = "Auditoria_" Then
+        If StrComp(CStr(sheet.Cells(1, 1).Value2), "Auditoria de fórmulas", vbTextCompare) = 0 Then
+            AuditIsReportSheet = True
+        End If
+    End If
+End Function
 
 Public Sub AuditLoadHardcodeExceptions()
     Dim configured As String
@@ -48,6 +59,16 @@ End Sub
 
 Public Sub AuditValidateBuild()
     AuditInitialize
+End Sub
+
+Public Function AuditReadIgnoreHeaders() As Boolean
+    AuditInitialize
+    AuditReadIgnoreHeaders = gAuditIgnoreHeaders
+End Function
+
+Public Sub AuditWriteIgnoreHeaders(ByVal ignoreHeaders As Boolean)
+    gAuditIgnoreHeaders = ignoreHeaders
+    SaveSetting "WMFormulaAudit", "Options", "IgnoreHeaders", IIf(ignoreHeaders, "True", "False")
 End Sub
 
 Public Sub AuditBeginFastMode()

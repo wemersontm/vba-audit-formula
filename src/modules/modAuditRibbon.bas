@@ -15,9 +15,8 @@ Public Sub AuditGetIgnoreHeaders(control As Office.IRibbonControl, ByRef returne
 End Sub
 
 Public Sub AuditSetIgnoreHeaders(control As Office.IRibbonControl, pressed As Boolean)
-    gAuditIgnoreHeaders = pressed
-    SaveSetting "WMFormulaAudit", "Options", "IgnoreHeaders", CStr(pressed)
-    If Not gAuditRibbon Is Nothing Then gAuditRibbon.InvalidateControl control.Id
+    AuditWriteIgnoreHeaders pressed
+    If Not gAuditRibbon Is Nothing And Not control Is Nothing Then gAuditRibbon.InvalidateControl control.Id
 End Sub
 
 Public Sub AuditConfigureHardcodes(control As Office.IRibbonControl)
@@ -27,7 +26,7 @@ Public Sub AuditConfigureHardcodes(control As Office.IRibbonControl)
     Dim item As Variant
 
     currentValue = GetSetting("WMFormulaAudit", "Options", "HardcodeExceptions", "0;1;-1;12;100;1000")
-    enteredValue = InputBox("Informe os números que não devem ser sinalizados, separados por ponto e vírgula." & vbCrLf & _
+    enteredValue = InputBox("Informe os números usados dentro de fórmulas que não devem ser sinalizados na auditoria, separados por ponto e vírgula." & vbCrLf & _
                             "Use uma lista vazia para não ignorar nenhuma constante.", _
                             "Exceções de constantes", currentValue)
     If StrPtr(enteredValue) = 0 Then Exit Sub
